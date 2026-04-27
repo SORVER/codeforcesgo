@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:game.gogymi.ch)",
+      "Bash(go build *)",
+      "Bash(npm run *)",
+      "Bash(JWT_SECRET=devsecret go run .)",
+      "Bash(curl -s http://localhost:8080/health)",
+      "Bash(go test *)",
+      "Bash(npm test *)"
+    ]
+  }
+}
