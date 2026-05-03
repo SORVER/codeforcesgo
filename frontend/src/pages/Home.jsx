@@ -32,6 +32,10 @@ const RATINGS = [
   { label: 'Legendary', tone: 'red', style: { top: '86%', left: '48%', '--speed': '27s', '--delay': '-11s' } },
 ]
 
+const TOP_RIGHT_SWIMMERS = [
+  { label: 'tourist', tone: 'red', style: { top: '7.2rem', right: '5.8rem', '--speed': '20s', '--delay': '-3s' } },
+]
+
 export default function Home() {
   const isLoggedIn       = !!localStorage.getItem('token')
   const username         = isLoggedIn ? localStorage.getItem('username') || 'player' : 'guest'
@@ -108,29 +112,32 @@ export default function Home() {
 
   return (
     <div className={`home-wrap ${!isLoggedIn ? 'guest-home' : ''}`}>
-      {!isLoggedIn && (
-        <div className="rating-swim-layer" aria-hidden="true">
-          {RATINGS.map(rating => (
-            <span
-              key={rating.label}
-              className={`rating-swimmer ${rating.tone}`}
-              style={rating.style}
-            >
-              {rating.label}
-            </span>
-          ))}
-        </div>
-      )}
-      {!isLoggedIn && (
-        <div className="tourist-rate-badge" aria-hidden="true">
-          <span className="tourist-rate-handle">tourist</span>
-          <span className="tourist-rate-score">3900+</span>
-          <span className="tourist-rate-title">Legendary Grandmaster</span>
-        </div>
-      )}
+      <div className={`rating-swim-layer ${isLoggedIn ? 'is-logged-in' : ''}`} aria-hidden="true">
+        {RATINGS.map(rating => (
+          <span
+            key={rating.label}
+            className={`rating-swimmer ${rating.tone}`}
+            style={rating.style}
+          >
+            {rating.label}
+          </span>
+        ))}
+      </div>
+
+      <div className="top-right-swim-layer" aria-hidden="true">
+        {TOP_RIGHT_SWIMMERS.map(item => (
+          <span
+            key={item.label}
+            className={`rating-swimmer top-right ${item.tone}`}
+            style={item.style}
+          >
+            {item.label}
+          </span>
+        ))}
+      </div>
 
       <nav className="navbar">
-        <span className="logo">CodeforcesGO</span>
+        <span className="logo">Codeforces<span className="logo-go">GO</span></span>
         <div className="user">
           {isLoggedIn && cfHandleVerified && cfHandle && <span className="cf-badge"><ShieldCheck size={13} /> {cfHandle}</span>}
           {isLoggedIn && !cfHandleVerified && (
@@ -154,14 +161,11 @@ export default function Home() {
 
       <div className="home-content">
         <div className="home-hero">
-          <h1>Can you solve it<br /><span className="grad">faster than anyone?</span></h1>
+          <h1><span className="grad">Think. Compete. <span className={`hero-accent ${mode}`}>Solve.</span></span></h1>
           <p>Race your opponent on the same Codeforces problem.<br />First accepted submission wins.</p>
         </div>
 
-        {/* ── Main play card ── */}
         <div className="play-card">
-
-          {/* Mode toggle */}
           <div className="mode-toggle">
             <button
               className={`mode-toggle-btn ${mode === 'quick' ? 'active' : ''}`}
@@ -181,8 +185,8 @@ export default function Home() {
 
           <p className="mode-desc">
             {mode === 'duel'
-              ? 'Create a private room and share the link with a friend.'
-              : 'Join the queue and get matched with a random opponent.'}
+              ? 'Private room for a friend invite.'
+              : 'Queue up for a random match.'}
           </p>
 
           {waiting ? (
@@ -193,7 +197,7 @@ export default function Home() {
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
                 <button className="btn btn-orange btn-sm" style={{ width: 'auto' }}
                   onClick={checkAgain} disabled={loading}>
-                  {loading ? <><span className="spinner" /> Checking…</> : '↻ Check Again'}
+                  {loading ? <><span className="spinner" /> Checking...</> : 'Check again'}
                 </button>
                 <button className="btn btn-ghost btn-sm" style={{ width: 'auto' }}
                   onClick={() => setWaiting(false)}>Cancel</button>
@@ -203,23 +207,6 @@ export default function Home() {
             <form onSubmit={handleGo}>
               {error && <p className="error" style={{ textAlign: 'center' }}>{error}</p>}
 
-              <div className="rating-band-picker" aria-label="Problem rating bands">
-                <span className="rating-band-title">Problem rating</span>
-                <div className="rating-band-row">
-                  {RATING_BANDS.map(band => (
-                    <button
-                      key={band.label}
-                      type="button"
-                      className={`rating-band ${selectedRatingBand?.label === band.label ? 'active' : ''}`}
-                      onClick={() => applyRatingBand(band)}
-                    >
-                      {band.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* GO button — center stage */}
               <div className="go-btn-wrap">
                 <button type="submit" className={`go-btn ${mode}`} disabled={loading}>
                   {loading
@@ -228,7 +215,6 @@ export default function Home() {
                 </button>
               </div>
 
-              {/* Collapsible filters */}
               <button type="button" className="filters-toggle"
                 onClick={() => setShowFilters(v => !v)}>
                 <SlidersHorizontal size={15} />
@@ -240,6 +226,21 @@ export default function Home() {
 
               {showFilters && (
                 <div className="play-filters">
+                  <div className="rating-band-picker" aria-label="Problem rating bands">
+                    <span className="rating-band-title">Problem rating</span>
+                    <div className="rating-band-row">
+                      {RATING_BANDS.map(band => (
+                        <button
+                          key={band.label}
+                          type="button"
+                          className={`rating-band ${selectedRatingBand?.label === band.label ? 'active' : ''}`}
+                          onClick={() => applyRatingBand(band)}
+                        >
+                          {band.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="field">
                     <label>Min Rating</label>
                     <input type="number" placeholder="800"
@@ -265,13 +266,11 @@ export default function Home() {
           )}
         </div>
 
-        {/* Squads teaser */}
         <div className="squads-teaser">
           <Trophy className="squads-teaser-icon" size={18} />
-          <span><strong>Squads</strong> — Team vs team battles. Coming soon.</span>
+          <span><strong>Squads</strong> - Team battles are coming soon.</span>
         </div>
 
-        {/* CLI teaser */}
         <div className="cli-teaser">
           <div className="cli-teaser-header">
             <span className="cli-teaser-badge">Coming Soon</span>
@@ -297,7 +296,6 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Footer / creator */}
         <footer className="home-footer">
           <p>Built by <strong>Abdelsalam Mostafa</strong></p>
           <div className="home-footer-links">

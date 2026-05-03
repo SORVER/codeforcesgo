@@ -180,6 +180,9 @@ func (s *RoomService) populateUserDetails(room *models.Room) {
 			if room.OwnerUsername == "" {
 				room.OwnerUsername = u.Username
 			}
+			if u.CFHandle != "" {
+				room.OwnerCFHandle = u.CFHandle
+			}
 			room.OwnerRating = ratingForUser(u)
 		}
 	}
@@ -187,6 +190,9 @@ func (s *RoomService) populateUserDetails(room *models.Room) {
 		if u, err := s.users.GetByID(room.GuestID); err == nil && u != nil {
 			if room.GuestUsername == "" {
 				room.GuestUsername = u.Username
+			}
+			if u.CFHandle != "" {
+				room.GuestCFHandle = u.CFHandle
 			}
 			room.GuestRating = ratingForUser(u)
 		}

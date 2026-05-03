@@ -36,6 +36,8 @@ type Room struct {
 	GuestID       string
 	OwnerUsername string
 	GuestUsername string
+	OwnerCFHandle string
+	GuestCFHandle string
 	OwnerRating   int
 	GuestRating   int
 	Problem       *CFProblem

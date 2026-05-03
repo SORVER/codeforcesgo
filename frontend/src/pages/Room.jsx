@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { getRoom, joinRoom } from '../api'
+import { Check, Clipboard, Clock3, ExternalLink, Home, Link2, RefreshCcw, Swords, UserPlus } from 'lucide-react'
+import { getRoom, joinRoom, sendFriendRequest } from '../api'
 import ThemeToggle from '../components/ThemeToggle'
-import Confetti from '../components/Confetti'
 
 function useTimer(startedAt) {
   const [elapsed, setElapsed] = useState(0)
@@ -38,11 +38,32 @@ function PlayerRating({ rating }) {
   const band = getRatingBand(rating)
   const title = band.value ? `${band.label} rating ${band.value}` : 'No verified Codeforces rating'
 
+  if (!band.value) {
+    return <div className="player-rating-line muted" title={title}>No verified CF rating</div>
+  }
+
   return (
-    <div className={`player-rating ${band.tone}`} title={title}>
-      <span>{band.label}</span>
-      {band.value && <strong>{band.value}</strong>}
+    <div className="player-rating-line" title={title}>
+      <span>CF</span>
+      <strong>{band.value}</strong>
+      <span className="rating-rank">{band.label}</span>
     </div>
+  )
+}
+
+function PlayerCFHandle({ handle }) {
+  if (!handle) return <div className="player-cf-line muted">No CF handle</div>
+
+  return (
+    <a
+      className="player-cf-line"
+      href={`https://codeforces.com/profile/${encodeURIComponent(handle)}`}
+      target="_blank"
+      rel="noreferrer"
+      title={`Open ${handle} on Codeforces`}
+    >
+      @{handle}
+    </a>
   )
 }
 
@@ -50,15 +71,23 @@ export default function Room() {
   const { roomId } = useParams()
   const navigate   = useNavigate()
   const username   = localStorage.getItem('username') || ''
+  const localCFHandle = localStorage.getItem('cfHandle') || ''
 
   const [room, setRoom]       = useState(null)
   const [error, setError]     = useState('')
   const [joining, setJoining] = useState(false)
   const [copied, setCopied]   = useState(false)
+  const [friendLoading, setFriendLoading] = useState(false)
+  const [friendDone, setFriendDone]       = useState(false)
+  const [friendLabel, setFriendLabel]     = useState('Add friend')
+  const [friendNotice, setFriendNotice]   = useState('')
   const pollRef               = useRef(null)
 
   const { display: timerDisplay, elapsed: timerElapsed } = useTimer(room?.startedAt)
   const timerClass = timerElapsed > 600 ? 'blazing' : timerElapsed > 300 ? 'urgent' : ''
+  const opponentUsername = room
+    ? (room.ownerUsername === username ? room.guestUsername : room.ownerUsername)
+    : ''
 
   const fetchRoom = useCallback(async () => {
     try {
@@ -115,6 +144,13 @@ export default function Room() {
     }
   }, [room?.winner])
 
+  useEffect(() => {
+    setFriendLoading(false)
+    setFriendDone(false)
+    setFriendLabel('Add friend')
+    setFriendNotice('')
+  }, [opponentUsername])
+
   async function handleJoin() {
     setJoining(true)
     setError('')
@@ -141,14 +177,39 @@ export default function Room() {
     return `https://codeforces.com/problemset/problem/${p.contestId}/${p.index}`
   }
 
+  async function handleAddOpponentFriend() {
+    if (!opponentUsername || opponentUsername === username || friendLoading || friendDone) return
+    setFriendLoading(true)
+    setFriendNotice('')
+
+    try {
+      await sendFriendRequest(opponentUsername)
+      setFriendDone(true)
+      setFriendLabel('Request sent')
+    } catch (err) {
+      const message = err.message || 'Could not send friend request'
+      if (/already friends/i.test(message)) {
+        setFriendDone(true)
+        setFriendLabel('Already friends')
+      } else if (/pending/i.test(message)) {
+        setFriendDone(true)
+        setFriendLabel('Request pending')
+      } else {
+        setFriendNotice(message)
+      }
+    } finally {
+      setFriendLoading(false)
+    }
+  }
+
   if (error && !room) {
     return (
       <div className="page">
         <div className="card center">
-          <p style={{ fontSize: '2rem', marginBottom: '1rem' }}>⚠️</p>
+          <p style={{ fontSize: '2rem', marginBottom: '1rem' }}>!</p>
           <p className="error">{error}</p>
           <button className="btn btn-secondary mt-2" style={{ width: 'auto', margin: '1rem auto 0' }} onClick={() => navigate('/')}>
-            ← Back to Home
+            Back to home
           </button>
         </div>
       </div>
@@ -173,35 +234,61 @@ export default function Room() {
 
   const ownerDisplay = room.ownerUsername || room.ownerID?.slice(0, 8) || '?'
   const guestDisplay = room.guestUsername || (room.guestID ? room.guestID.slice(0, 8) : null)
+  const ownerCFHandle = room.ownerCFHandle || (room.ownerUsername === myUsername ? localCFHandle : '')
+  const guestCFHandle = room.guestCFHandle || (room.guestUsername === myUsername ? localCFHandle : '')
+  const roomShortId = roomId.slice(0, 8)
+  const statusLabel = hasStarted ? (winnerIs ? 'Finished' : 'Live') : 'Waiting'
+  const statusTone = hasStarted ? (winnerIs ? 'green' : 'orange') : 'yellow'
+  const canAddOpponent = Boolean(opponentUsername && opponentUsername !== myUsername)
+  const ownerIsOpponent = canAddOpponent && room.ownerUsername === opponentUsername
+  const guestIsOpponent = canAddOpponent && room.guestUsername === opponentUsername
+  const opponentFriendAction = (
+    <div className="opponent-action">
+      <button
+        type="button"
+        className="opponent-friend-btn"
+        onClick={handleAddOpponentFriend}
+        disabled={friendLoading || friendDone}
+      >
+        <UserPlus size={14} />
+        {friendLoading ? 'Sending' : friendLabel}
+      </button>
+      {friendNotice && <span className="friend-notice">{friendNotice}</span>}
+    </div>
+  )
 
   return (
     <>
-      {/* Navbar */}
       <nav className="navbar">
-        <span className="logo">CodeforcesGO</span>
+        <span className="logo">Codeforces<span className="logo-go">GO</span></span>
         <div className="user">
           <span>{username}</span>
           <ThemeToggle />
-          <button className="btn btn-secondary btn-sm" onClick={() => navigate('/')}>← Home</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => navigate('/')}>
+            <Home size={15} />
+            Home
+          </button>
         </div>
       </nav>
 
-      {/* Confetti + Winner overlay */}
-      {winnerIs && iWon && <Confetti />}
       {winnerIs && (
         <div className="winner-overlay">
           <div className="winner-box">
-            <div className="winner-trophy">{iWon ? '🏆' : '😔'}</div>
-            <h2>{iWon ? 'You Won!' : 'You Lost'}</h2>
+            <div className={`winner-trophy ${iWon ? 'win' : 'loss'}`}>{iWon ? 'WIN' : 'LOSS'}</div>
+            <h2>{iWon ? 'You won' : 'You lost'}</h2>
             <div className="winner-name">{winnerIs}</div>
-            <p>solved it first — well played!</p>
+            <p>Solved first. Good game.</p>
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center' }}>
               <button className="btn btn-primary" style={{ width: 'auto' }} onClick={() => navigate('/')}>
-                Play Again
+                <Swords size={17} />
+                Play again
               </button>
               {room.problem && (
                 <a href={problemURL(room.problem)} target="_blank" rel="noreferrer">
-                  <button className="btn btn-secondary" style={{ width: 'auto' }}>View Problem ↗</button>
+                  <button className="btn btn-secondary" style={{ width: 'auto' }}>
+                    <ExternalLink size={17} />
+                    View problem
+                  </button>
                 </a>
               )}
             </div>
@@ -211,107 +298,132 @@ export default function Room() {
 
       {hasStarted && !winnerIs && <div className="room-live-glow" />}
 
-      <div className="room-wrap">
-        {/* Header */}
+      <div className={`room-wrap room-state-${statusLabel.toLowerCase()}`}>
         <div className="room-header">
-          <div>
+          <div className="room-title-group">
+            <span className="room-kicker">Codeforces battle</span>
             <h1>
-              Battle Room{' '}
-              <span style={{ fontSize: '0.8em', fontWeight: 400, color: 'var(--muted)' }}>#{roomId.slice(0, 8)}</span>
+              Room <span>#{roomShortId}</span>
             </h1>
           </div>
-          <span className={`badge ${hasStarted ? 'green' : 'yellow'}`}>
-            {hasStarted ? (winnerIs ? '🏁 Finished' : '⚔️ In Progress') : '⏳ Waiting...'}
-          </span>
+          <div className="room-status-group">
+            {hasStarted && !winnerIs && (
+              <div className={`room-clock-pill ${timerClass}`}>
+                <Clock3 size={15} />
+                <span>{timerDisplay}</span>
+              </div>
+            )}
+            <span className={`badge ${statusTone} room-state-badge`}>
+              <span className="status-dot" />
+              {statusLabel}
+            </span>
+          </div>
         </div>
 
         <div className="battle-arena">
-          {/* Players */}
           <div className="players-row">
             <div className={`player-card blue-player ${winnerIs === ownerDisplay ? 'winner-card' : ''}`}>
-              <div className="avatar">{ownerDisplay[0]?.toUpperCase() || '?'}</div>
-              <h3>{ownerDisplay}</h3>
-              <PlayerRating rating={room.ownerRating} />
-              <div className="player-role">Host</div>
-              {winnerIs === ownerDisplay && <div style={{ marginTop: '0.5rem' }}><span className="badge green">🏆 Winner</span></div>}
+              <div className="player-card-top">
+                <span className="player-role">Host</span>
+                <div className="player-card-actions">
+                  {winnerIs === ownerDisplay && <span className="badge green">Winner</span>}
+                  {ownerIsOpponent && opponentFriendAction}
+                </div>
+              </div>
+              <div className="player-main">
+                <div className="avatar">{ownerDisplay[0]?.toUpperCase() || '?'}</div>
+                <div>
+                  <h3>{ownerDisplay}</h3>
+                  <PlayerCFHandle handle={ownerCFHandle} />
+                  <PlayerRating rating={room.ownerRating} />
+                </div>
+              </div>
             </div>
 
-            <div className="vs-divider">VS</div>
+            <div className="vs-divider"><span>vs</span></div>
 
             <div className={`player-card orange-player ${guestDisplay && winnerIs === guestDisplay ? 'winner-card' : ''}`}>
               {guestDisplay ? (
                 <>
-                  <div className="avatar">{guestDisplay[0]?.toUpperCase() || '?'}</div>
-                  <h3>{guestDisplay}</h3>
-                  <PlayerRating rating={room.guestRating} />
-                  <div className="player-role">Challenger</div>
-                  {winnerIs === guestDisplay && <div style={{ marginTop: '0.5rem' }}><span className="badge green">🏆 Winner</span></div>}
+                  <div className="player-card-top">
+                    <span className="player-role">Challenger</span>
+                    <div className="player-card-actions">
+                      {winnerIs === guestDisplay && <span className="badge green">Winner</span>}
+                      {guestIsOpponent && opponentFriendAction}
+                    </div>
+                  </div>
+                  <div className="player-main">
+                    <div className="avatar">{guestDisplay[0]?.toUpperCase() || '?'}</div>
+                    <div>
+                      <h3>{guestDisplay}</h3>
+                      <PlayerCFHandle handle={guestCFHandle} />
+                      <PlayerRating rating={room.guestRating} />
+                    </div>
+                  </div>
                 </>
               ) : (
                 <>
-                  <div className="avatar" style={{ opacity: 0.4 }}>?</div>
-                  <h3 style={{ color: 'var(--muted)' }}>Waiting...</h3>
-                  <div className="player-role">Challenger</div>
+                  <div className="player-card-top">
+                    <span className="player-role">Challenger</span>
+                    <span className="badge yellow">Open slot</span>
+                  </div>
+                  <div className="player-main">
+                    <div className="avatar empty">?</div>
+                    <div>
+                      <h3 className="muted-player">Waiting...</h3>
+                      <div className="player-cf-line muted">No CF handle</div>
+                      <div className="player-rating-line muted">No player yet</div>
+                    </div>
+                  </div>
                 </>
               )}
             </div>
           </div>
 
-          {/* Invite box */}
           {waitForGuest && isOwner && (
             <div className="invite-box">
-              <div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: '4px' }}>Share this link</div>
-                <code>{window.location.href}</code>
+              <div className="invite-link">
+                <Link2 size={18} />
+                <div>
+                  <span>Invite link</span>
+                  <code>{window.location.href}</code>
+                </div>
               </div>
               <button className="btn btn-secondary btn-sm" onClick={copyInviteLink} style={{ whiteSpace: 'nowrap' }}>
-                {copied ? '✓ Copied' : 'Copy Link'}
+                {copied ? <Check size={15} /> : <Clipboard size={15} />}
+                {copied ? 'Copied' : 'Copy link'}
               </button>
             </div>
           )}
 
-          {/* Join button */}
           {canJoin && !isOwner && (
-            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '1.5rem', marginBottom: '1.25rem', textAlign: 'center' }}>
-              <p style={{ color: 'var(--muted2)', marginBottom: '1rem' }}>
-                You've been invited to this room. Join to start the battle!
-              </p>
+            <div className="join-panel">
+              <div className="join-panel-icon"><UserPlus size={22} /></div>
+              <h3>Join {ownerDisplay}'s room</h3>
+              <p>You'll get the same Codeforces problem as soon as the match starts.</p>
               <button className="btn btn-primary" style={{ maxWidth: 260, margin: '0 auto' }} onClick={handleJoin} disabled={joining}>
-                {joining ? <><span className="spinner" /> Joining...</> : '⚔️ Join & Start Battle →'}
+                {joining ? <><span className="spinner" /> Joining...</> : <><Swords size={17} /> Join battle</>}
               </button>
             </div>
           )}
 
-          {/* Owner waiting */}
           {waitForGuest && isOwner && (
-            <div className="waiting-screen" style={{ padding: '1.5rem 1rem' }}>
-              <div className="pulse-ring">
-                <span className="spinner spinner-lg" />
-              </div>
-              <h3>Waiting for your opponent...</h3>
-              <p>Share the link above. The battle starts when they join.</p>
+            <div className="waiting-screen room-waiting">
+              <h3>Opponent slot is open</h3>
+              <p>Share the invite link. The problem appears when the second player joins.</p>
             </div>
           )}
 
-          {/* Timer */}
-          {hasStarted && !winnerIs && (
-            <div className={`timer-box ${timerClass}`}>
-              <div>
-                <div className="timer-label">Time Elapsed</div>
-                <div className={`timer-value ${timerClass}`}>{timerDisplay}</div>
-              </div>
-              <span className={`badge ${timerClass === 'blazing' ? 'red' : timerClass === 'urgent' ? 'orange' : 'orange'}`}>
-                {timerClass === 'blazing' ? '🔥 Blazing' : timerClass === 'urgent' ? '⚡ Heating Up' : '⚔️ Battle Live'}
-              </span>
-            </div>
-          )}
-
-          {/* Problem card */}
           {hasStarted && room.problem && (
             <div className="problem-card">
+              <div className="problem-meta-row">
+                <span>{room.problem.contestId}{room.problem.index}</span>
+              </div>
               <div className="problem-card-header">
                 <h2>{room.problem.name}</h2>
-                <span className="badge blue">Rating {room.problem.rating}</span>
+              </div>
+              <div className="problem-details">
+                <span>Difficulty {room.problem.rating || 'unrated'}</span>
               </div>
               <div className="problem-tags">
                 {room.problem.tags?.map(tag => (
@@ -322,11 +434,13 @@ export default function Room() {
               <div className="action-row">
                 <a href={problemURL(room.problem)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 140 }}>
                   <button className="btn btn-primary" style={{ width: '100%' }}>
-                    Open on Codeforces ↗
+                    <ExternalLink size={17} />
+                    Open on Codeforces
                   </button>
                 </a>
                 <button className="btn btn-secondary" onClick={fetchRoom}>
-                  ↻ Refresh
+                  <RefreshCcw size={17} />
+                  Refresh
                 </button>
               </div>
             </div>

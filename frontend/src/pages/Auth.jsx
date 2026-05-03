@@ -3,18 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   CheckCircle2,
-  Code2,
   Eye,
   EyeOff,
   Lock,
   Mail,
   ShieldCheck,
   Swords,
-  Target,
-  Timer,
-  Trophy,
   User,
-  Zap,
 } from 'lucide-react'
 import { register, login } from '../api'
 import ThemeToggle from '../components/ThemeToggle'
@@ -109,7 +104,7 @@ export default function Auth() {
             </div>
             <div>
               <p className="auth-eyebrow">{isRegister ? 'Join the arena' : 'Welcome back'}</p>
-              <h1 id="auth-title">CodeforcesGO</h1>
+              <h1 id="auth-title">Codeforces<span className="logo-go">GO</span></h1>
             </div>
           </div>
 
@@ -267,51 +262,14 @@ export default function Auth() {
         </section>
 
         <aside className="auth-showcase" aria-hidden="true">
-          <div className="auth-showcase-copy">
-            <div className="showcase-badge"><Zap size={15} /> Live duel</div>
-          </div>
-
-          <div className="auth-preview">
-            <div className="preview-topbar">
-              <span className="preview-live-dot" />
-              <span>Round 1840</span>
-              <span className="preview-topbar-muted">12:48</span>
-            </div>
-
-            <div className="duel-row">
-              <div className="duel-player blue">
-                <span>YOU</span>
-                <strong>1287</strong>
-              </div>
-              <div className="duel-vs">VS</div>
-              <div className="duel-player orange">
-                <span>RIVAL</span>
-                <strong>1311</strong>
-              </div>
-            </div>
-
-            <div className="problem-strip">
-              <div className="problem-icon"><Code2 size={18} /></div>
-              <div>
-                <span>Problem C</span>
-                <strong>Binary String Reconstruction</strong>
-              </div>
-            </div>
-
-            <div className="preview-metrics">
-              <div className="preview-metric">
-                <Timer size={17} />
-                <span>15 min</span>
-              </div>
-              <div className="preview-metric">
-                <Target size={17} />
-                <span>1400</span>
-              </div>
-              <div className="preview-metric">
-                <Trophy size={17} />
-                <span>+32</span>
-              </div>
-            </div>
+          <div className="auth-showcase-simple">
+            <h2>Codeforces<span className="logo-go">GO</span></h2>
+            <p>1v1 Codeforces battles.</p>
+            <ul>
+              <li>Create a private room and invite a friend.</li>
+              <li>Or join quick matchmaking.</li>
+              <li>Solve the same problem and race to accepted first.</li>
+            </ul>
           </div>
         </aside>
       </main>

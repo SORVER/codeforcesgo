@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getFriends, getPendingRequests, sendFriendRequest } from '../api'
+import { acceptFriendRequest, getFriends, getPendingRequests, sendFriendRequest } from '../api'
 
 export default function Sidebar() {
   const [friends, setFriends] = useState([])
@@ -18,7 +18,10 @@ export default function Sidebar() {
       const [f, p] = await Promise.all([getFriends(), getPendingRequests()])
       setFriends(f.friends || [])
       setPending(p.pending || [])
-    } catch {}
+    } catch {
+      setFriends([])
+      setPending([])
+    }
   }
 
   const incoming = pending.filter(p => p.direction === 'incoming')
@@ -28,14 +31,17 @@ export default function Sidebar() {
       <div className="sidebar-brand">
         <span className="sidebar-brand-icon">⚔</span>
       </div>
-      <IconColumn me={me} friends={friends} incomingCount={incoming.length} onRefresh={refresh} />
+      <IconColumn me={me} friends={friends} incoming={incoming} onRefresh={refresh} />
     </aside>
   )
 }
 
-function IconColumn({ me, friends, incomingCount, onRefresh }) {
+function IconColumn({ me, friends, incoming, onRefresh }) {
   const [addOpen, setAddOpen] = useState(false)
+  const [requestsOpen, setRequestsOpen] = useState(false)
   const navigate = useNavigate()
+  const incomingCount = incoming.length
+  const showRequests = requestsOpen && incomingCount > 0
 
   // online/battle first, then offline
   const sorted = [
@@ -54,10 +60,25 @@ function IconColumn({ me, friends, incomingCount, onRefresh }) {
     <div className="coll-view">
       {/* pending badge */}
       {incomingCount > 0 && (
-        <div className="coll-notif" title={`${incomingCount} pending request${incomingCount > 1 ? 's' : ''}`}>
+        <button
+          type="button"
+          className={`coll-notif ${showRequests ? 'active' : ''}`}
+          title={`${incomingCount} pending request${incomingCount > 1 ? 's' : ''}`}
+          onClick={() => {
+            setRequestsOpen(open => !open)
+            setAddOpen(false)
+          }}
+        >
           <span>!</span>
           <span className="coll-notif-dot">{incomingCount}</span>
-        </div>
+        </button>
+      )}
+      {showRequests && (
+        <RequestsPopover
+          requests={incoming}
+          onRefresh={onRefresh}
+          onProfile={username => navigate(`/profile/${username}`)}
+        />
       )}
 
       {/* all friends + add button at the end */}
@@ -76,7 +97,10 @@ function IconColumn({ me, friends, incomingCount, onRefresh }) {
           {addOpen && <AddPopover onRefresh={onRefresh} />}
           <button
             className={`coll-add-btn ${addOpen ? 'active' : ''}`}
-            onClick={() => setAddOpen(o => !o)}
+            onClick={() => {
+              setAddOpen(o => !o)
+              setRequestsOpen(false)
+            }}
             title="Add Friend"
           >
             {addOpen ? '✕' : '+'}
@@ -94,7 +118,61 @@ function IconColumn({ me, friends, incomingCount, onRefresh }) {
   )
 }
 
-function AddPopover({ onClose, onRefresh }) {
+function RequestsPopover({ requests, onRefresh, onProfile }) {
+  const [loadingUser, setLoadingUser] = useState('')
+  const [status, setStatus] = useState(null)
+
+  async function accept(username) {
+    setLoadingUser(username)
+    setStatus(null)
+    try {
+      await acceptFriendRequest(username)
+      setStatus({ ok: true, msg: `Accepted ${username}` })
+      await onRefresh()
+    } catch (err) {
+      setStatus({ ok: false, msg: err.message })
+    } finally {
+      setLoadingUser('')
+    }
+  }
+
+  return (
+    <div className="requests-popover">
+      <div className="coll-popover-label">Friend requests</div>
+      <div className="request-list">
+        {requests.map(request => (
+          <div className="request-item" key={request.username}>
+            <button
+              type="button"
+              className="request-user"
+              onClick={() => onProfile(request.username)}
+              title={`Open ${request.username}'s profile`}
+            >
+              <span className="request-avatar">{request.username[0]?.toUpperCase()}</span>
+              <span className="request-user-text">
+                <strong>{request.username}</strong>
+                {request.verified && request.cfHandle && <span>@{request.cfHandle}</span>}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="request-accept"
+              onClick={() => accept(request.username)}
+              disabled={loadingUser === request.username}
+            >
+              {loadingUser === request.username ? <span className="spinner" style={{ width: 12, height: 12 }} /> : 'Accept'}
+            </button>
+          </div>
+        ))}
+      </div>
+      {status && (
+        <div className={`coll-popover-status ${status.ok ? 'ok' : 'err'}`}>{status.msg}</div>
+      )}
+    </div>
+  )
+}
+
+function AddPopover({ onRefresh }) {
   const [value, setValue]   = useState('')
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(false)
